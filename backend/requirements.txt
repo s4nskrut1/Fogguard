@@ -1,0 +1,12 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+httpx>=0.27.0
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+pytest>=8.0.0
+# AWS open-source observability, SDK & template validation (works locally & on AWS)
+aws-lambda-powertools>=3.0.0
+boto3>=1.35.0
+cfn-lint>=1.0.0
+# Required only when deploying FastAPI behind API Gateway Lambda:
+mangum>=0.18.0

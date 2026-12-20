@@ -1,0 +1,324 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FogGuard - Intelligent Winter Road Visibility & Risk Alert System.
+  Serverless stack: API Gateway HTTP API, Lambda, DynamoDB, S3, SNS, EventBridge, CloudWatch.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+  AuthSecretKey:
+    Type: String
+    NoEcho: true
+    Description: Secret key used to sign HMAC bearer session tokens
+  AlertNotificationEmail:
+    Type: String
+    Default: ""
+    Description: Optional email address auto-subscribed to the SNS alert topic
+  IngestScheduleExpression:
+    Type: String
+    Default: rate(15 minutes)
+    Description: EventBridge schedule for periodic Open-Meteo ingestion
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertNotificationEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+    CodeUri: ../backend
+    Environment:
+      Variables:
+        FOGGUARD_ENV: !Ref StageName
+        STORAGE_BACKEND: aws
+        DDB_CORRIDORS_TABLE: !Ref CorridorsTable
+        DDB_OBSERVATIONS_TABLE: !Ref ObservationsTable
+        DDB_ASSESSMENTS_TABLE: !Ref AssessmentsTable
+        DDB_ALERTS_TABLE: !Ref AlertsTable
+        DDB_SUBSCRIPTIONS_TABLE: !Ref SubscriptionsTable
+        DDB_AUDIT_TABLE: !Ref AuditLogsTable
+        S3_ARCHIVE_BUCKET: !Ref ArchiveBucket
+        SNS_ALERT_TOPIC_ARN: !Ref AlertTopic
+        CLOUDWATCH_NAMESPACE: FogGuard/Monitor
+        AUTH_SECRET_KEY: !Ref AuthSecretKey
+
+Resources:
+  # -------------------------
+  # API Gateway HTTP API
+  # -------------------------
+  FogGuardHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+
+  # -------------------------
+  # AWS Lambda Functions
+  # -------------------------
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogguard-api-${StageName}
+      Handler: app.lambda_handlers.api_handler.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CorridorsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ObservationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssessmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SubscriptionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogsTable
+        - S3CrudPolicy:
+            BucketName: !Ref ArchiveBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cloudwatch:PutMetricData
+              Resource: "*"
+      Events:
+        HttpApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogGuardHttpApi
+            Path: /{proxy+}
+            Method: ANY
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogguard-ingest-${StageName}
+      Handler: app.lambda_handlers.ingest_handler.handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CorridorsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ObservationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssessmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SubscriptionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogsTable
+        - S3CrudPolicy:
+            BucketName: !Ref ArchiveBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cloudwatch:PutMetricData
+              Resource: "*"
+      Events:
+        ScheduledIngest:
+          Type: Schedule
+          Properties:
+            Schedule: !Ref IngestScheduleExpression
+            Description: Periodic Open-Meteo weather ingestion and fog risk reassessment
+            Enabled: true
+
+  ScoreFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub fogguard-score-${StageName}
+      Handler: app.lambda_handlers.score_handler.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CorridorsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ObservationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssessmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref SubscriptionsTable
+        - S3CrudPolicy:
+            BucketName: !Ref ArchiveBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cloudwatch:PutMetricData
+              Resource: "*"
+
+  # -------------------------
+  # Amazon DynamoDB Tables
+  # -------------------------
+  CorridorsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-corridors-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: corridor_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: corridor_id
+          KeyType: HASH
+
+  ObservationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-observations-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: corridor_id
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: corridor_id
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  AssessmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-assessments-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: corridor_id
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: corridor_id
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-alerts-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: alert_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: alert_id
+          KeyType: HASH
+
+  SubscriptionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-subscriptions-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: subscription_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: subscription_id
+          KeyType: HASH
+
+  AuditLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub fogguard-audit-logs-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: log_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: log_id
+          KeyType: HASH
+
+  # -------------------------
+  # Amazon S3 Archive Bucket
+  # -------------------------
+  ArchiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub fogguard-archive-${AWS::AccountId}-${AWS::Region}-${StageName}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireRawWeatherAfter90Days
+            Prefix: raw-weather/
+            Status: Enabled
+            ExpirationInDays: 90
+
+  # -------------------------
+  # Amazon SNS Alert Topic
+  # -------------------------
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogguard-alerts-${StageName}
+      DisplayName: FogGuard Alerts
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertNotificationEmail
+
+  # -------------------------
+  # Amazon CloudWatch Alarms
+  # -------------------------
+  IngestErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub fogguard-ingest-errors-${StageName}
+      AlarmDescription: Triggers when FogGuard weather ingestion Lambda records errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref IngestFunction
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway HTTP API Base URL
+    Value: !Sub https://${FogGuardHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  ArchiveBucketName:
+    Description: S3 bucket archiving raw Open-Meteo responses and reports
+    Value: !Ref ArchiveBucket
+  AlertTopicArn:
+    Description: SNS topic ARN for FogGuard notifications
+    Value: !Ref AlertTopic
+  IngestFunctionArn:
+    Description: EventBridge-triggered ingestion Lambda ARN
+    Value: !GetAtt IngestFunction.Arn

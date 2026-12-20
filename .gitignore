@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment & secrets
+.env
+backend/.env
+frontend/.env
+*.pem
+*.key
+
+# Runtime local fallback storage
+backend/data/
+
+# Node / Frontend build
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

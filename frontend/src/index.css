@@ -1,0 +1,262 @@
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    background-color: #0b1b2c;
+    background-image:
+      radial-gradient(ellipse 95% 55% at 15% -8%, rgba(224, 242, 254, 0.28), transparent 60%),
+      radial-gradient(ellipse 80% 50% at 90% 4%, rgba(125, 211, 252, 0.22), transparent 58%),
+      radial-gradient(ellipse 100% 45% at 50% 100%, rgba(240, 249, 255, 0.18), transparent 62%),
+      linear-gradient(180deg, #091829 0%, #0e243a 46%, #163654 100%);
+    background-attachment: fixed;
+    color: #f0f9ff;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Crisp frosted ice-glass panels */
+.frost-panel,
+.bg-surface {
+  background-color: rgba(16, 37, 58, 0.62) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(224, 242, 254, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 28px rgba(186, 230, 253, 0.05),
+    0 10px 28px rgba(3, 12, 24, 0.30);
+}
+
+.frost-panel:hover {
+  border-color: rgba(224, 242, 254, 0.38) !important;
+}
+
+/* Frosted winter hero banner with image layer */
+.winter-hero {
+  background:
+    linear-gradient(95deg, rgba(8, 22, 38, 0.90) 0%, rgba(10, 27, 46, 0.72) 52%, rgba(13, 35, 58, 0.45) 100%);
+  border: 1px solid rgba(224, 242, 254, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 18px 40px rgba(2, 10, 22, 0.42);
+}
+
+/* Frost crystals decorative rim on corners of hero */
+.winter-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(224, 242, 254, 0.22), transparent 28%),
+    radial-gradient(circle at 100% 0%, rgba(186, 230, 253, 0.18), transparent 26%),
+    radial-gradient(circle at 100% 100%, rgba(224, 242, 254, 0.12), transparent 24%);
+}
+
+/* Dark operations-center styling for Leaflet controls & popups */
+.leaflet-container {
+  background: #0b1b2b;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+/* Turn free keyless OpenStreetMap tiles into a crisp icy winter twilight basemap */
+.leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(192deg) brightness(0.9) contrast(0.96) saturate(0.78);
+}
+
+.leaflet-popup-content-wrapper {
+  background: rgba(11, 27, 43, 0.94);
+  backdrop-filter: blur(10px);
+  color: #eef7ff;
+  border: 1px solid rgba(186, 230, 253, 0.24);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(2, 8, 18, 0.55);
+}
+
+.leaflet-popup-tip {
+  background: rgba(11, 27, 43, 0.94);
+}
+
+.leaflet-control-zoom a {
+  background: rgba(12, 30, 48, 0.9) !important;
+  color: #e0f2fe !important;
+  border-color: rgba(186, 230, 253, 0.22) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: #1b3b5c !important;
+  color: #ffffff !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(7, 19, 32, 0.85) !important;
+  color: #cbd5e1 !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #7dd3fc !important;
+}
+
+/* Rolling winter fog banks at bottom of viewport */
+@keyframes fogDrift {
+  0% {
+    transform: translateX(-8%);
+  }
+  50% {
+    transform: translateX(8%);
+  }
+  100% {
+    transform: translateX(-8%);
+  }
+}
+
+@keyframes fogDriftReverse {
+  0% {
+    transform: translateX(6%);
+  }
+  50% {
+    transform: translateX(-6%);
+  }
+  100% {
+    transform: translateX(6%);
+  }
+}
+
+.winter-mist-band {
+  animation: fogDrift 26s ease-in-out infinite;
+}
+
+.winter-mist-band-alt {
+  animation: fogDriftReverse 34s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-mist-band,
+  .winter-mist-band-alt {
+    animation: none;
+  }
+}
+
+/* Subtle icy top frost strip on cards inside main view */
+/* Keyframe motion system (one calm easing curve, GPU-friendly transform/opacity only) */
+@keyframes fogFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fogTextReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+    letter-spacing: 0.012em;
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    letter-spacing: -0.02em;
+  }
+}
+
+@keyframes frostSheen {
+  0% {
+    background-position: -180% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes liveBreath {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.animate-fade-up {
+  animation: fogFadeUp 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-text-reveal {
+  animation: fogTextReveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-1 {
+  animation-delay: 40ms;
+}
+.stagger-2 {
+  animation-delay: 95ms;
+}
+.stagger-3 {
+  animation-delay: 150ms;
+}
+.stagger-4 {
+  animation-delay: 205ms;
+}
+
+.frost-sheen-text {
+  background: linear-gradient(
+    110deg,
+    #f8fafc 32%,
+    #bae6fd 48%,
+    #ffffff 52%,
+    #f8fafc 68%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: frostSheen 8.5s ease-in-out infinite;
+}
+
+.live-breath {
+  animation: liveBreath 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-text-reveal,
+  .frost-sheen-text,
+  .live-breath,
+  .winter-mist-band,
+  .winter-mist-band-alt {
+    animation: none !important;
+  }
+  .frost-sheen-text {
+    color: #f8fafc !important;
+    background: none !important;
+  }
+}
+
+/* Crisp frosted scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #071320;
+}
+::-webkit-scrollbar-thumb {
+  background: #274a6e;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3b6b9b;
+}

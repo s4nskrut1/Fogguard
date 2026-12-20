@@ -95,7 +95,7 @@ FogGuard integrates the **Open-Meteo Forecast API** (`https://api.open-meteo.com
 
 ## AWS Open-Source & Cloud Integration
 
-### Active Right Now (Local Runtime — No AWS Account Needed)
+### Active Right Now 
 - **`aws-lambda-powertools`** (official AWS open-source library):
   - `Logger` — structured JSON operational logs across API & Lambda handlers.
   - `Metrics` — emits spec-compliant **Amazon CloudWatch Embedded Metric Format (EMF)** envelopes on every corridor sync, risk score, alert, and route briefing (viewable live via `GET /api/telemetry` and the **Settings** page).
